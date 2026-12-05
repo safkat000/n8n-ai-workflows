@@ -1,0 +1,299 @@
+{
+  "name": "Booking to CRM & Client Onboarding",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "2f529bb8-0248-4390-a3aa-ce0c6a9aed07",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d67afd33-5ce8-40ca-bf7c-46099a08ee23",
+      "name": "New Booking",
+      "webhookId": "2f529bb8-0248-4390-a3aa-ce0c6a9aed07"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "getAll",
+        "team": "[YOUR_CLICKUP_TEAM_ID]",
+        "space": "[YOUR_CLICKUP_SPACE_ID]",
+        "folder": "[YOUR_CLICKUP_FOLDER_ID]",
+        "list": "[YOUR_CLICKUP_LIST_ID]",
+        "filters": {
+          "customFieldsUi": {
+            "customFieldsValues": [
+              {
+                "fieldId": "=[YOUR_CLICKUP_EMAIL_FIELD_ID]",
+                "value": "={{ $('New Booking').item.json.body.payload.attendees[0].email }}"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.clickUp",
+      "typeVersion": 1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "dc3a3876-506c-451f-b49e-380ac8c5fbac",
+      "name": "Get many tasks",
+      "alwaysOutputData": true,
+      "credentials": {
+        "clickUpOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "ClickUp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "713daa15-5de0-4140-87af-b34752e5a773",
+              "leftValue": "={{ $json }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "8d49acf8-e575-42b0-94e4-c6b127a237af",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "team": "[YOUR_CLICKUP_TEAM_ID]",
+        "space": "[YOUR_CLICKUP_SPACE_ID]",
+        "folder": "[YOUR_CLICKUP_FOLDER_ID]",
+        "list": "[YOUR_CLICKUP_LIST_ID]",
+        "name": "={{ $('New Booking').item.json.body.payload.attendees[0].name }}",
+        "additionalFields": {
+          "assignees": [
+            "[YOUR_CLICKUP_USER_ID]"
+          ],
+          "customFieldsJson": "=[\n  {\n    \"id\": \"[YOUR_CLICKUP_EMAIL_FIELD_ID]\",\n    \"value\": \"{{ $('New Booking').item.json.body.payload.attendees[0].email }}\"\n  },\n{\n    \"id\": \"[YOUR_CLICKUP_MEETING_URL_FIELD_ID]\",\n    \"value\": \"{{ $('New Booking').item.json.body.payload.metadata.videoCallUrl }}\"\n  }\n]",
+          "dueDate": "={{ $now }}",
+          "status": "meeting booked"
+        }
+      },
+      "type": "n8n-nodes-base.clickUp",
+      "typeVersion": 1,
+      "position": [
+        624,
+        -96
+      ],
+      "id": "b6582d1c-668e-42d6-a41d-e8320fd7bed3",
+      "name": "Create a task",
+      "credentials": {
+        "clickUpOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "ClickUp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "[YOUR_SLACK_CHANNEL_ID]",
+          "mode": "id"
+        },
+        "text": "=Hey! {{ $('New Booking').item.json.body.payload.title }} booked a moment ago. You can find the CRM details here: https://app.clickup.com/t/{{ $json.id }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        832,
+        -96
+      ],
+      "id": "18919fe6-9c3f-42fe-9e1b-451d6b62943d",
+      "name": "Send a message",
+      "webhookId": "0959971a-060c-439f-819d-8099ad21a585",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "team": "[YOUR_CLICKUP_TEAM_ID]",
+        "events": [
+          "taskStatusUpdated"
+        ],
+        "filters": {
+          "folderId": "[YOUR_CLICKUP_FOLDER_ID]"
+        }
+      },
+      "type": "n8n-nodes-base.clickUpTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        256
+      ],
+      "id": "f52a1ee5-f4df-4016-8a71-567b38e812bf",
+      "name": "ClickUp Trigger",
+      "webhookId": "aa719e9e-e291-48f8-8bb2-7b2e1b794c09",
+      "credentials": {
+        "clickUpOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "ClickUp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.custom_fields[4].value }}",
+        "subject": "=Hey {{ $json.name }}, welcome aboard!",
+        "emailType": "text",
+        "message": "Hey {{name}}, Welcome aboard. We're really excited to have you, and I wanted to personally thank you for filling out the invoice and the payment details so promptly. Your next steps are booking a kickoff call. You can do so using the calendar link below. On it, I and my colleague [COLLEAGUE_NAME] will walk you through a workflow audit before giving you everything you need in order to monitor and track your project progress (dashboards etc).Thanks again & talk soon,[YOUR_NAME]",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        432,
+        256
+      ],
+      "id": "eaa9a925-f77e-4af1-bff6-d515b516f71b",
+      "name": "Send a message1",
+      "webhookId": "4e5f7195-5d4d-4a4e-ab4b-3fee35f00a3e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "get",
+        "id": "={{ $json.task_id }}"
+      },
+      "type": "n8n-nodes-base.clickUp",
+      "typeVersion": 1,
+      "position": [
+        208,
+        256
+      ],
+      "id": "75b489c5-5b68-4f17-8403-2c79328722ef",
+      "name": "Get a task",
+      "credentials": {
+        "clickUpOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "ClickUp account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "New Booking": {
+      "main": [
+        [
+          {
+            "node": "Get many tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many tasks": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Create a task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a task": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ClickUp Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get a task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a task": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
